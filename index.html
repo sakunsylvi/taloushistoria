@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Suomen taloushistoria 1870-2025</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background-color: #1a1a1a;
+            color: #e0e0e0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+        h1 {
+            font-size: 1.4rem;
+            font-weight: 600;
+            color: #ffffff;
+            margin-bottom: 4px;
+            text-align: center;
+        }
+        h2 {
+            font-size: 0.85rem;
+            font-weight: 400;
+            color: #888888;
+            margin-bottom: 16px;
+            text-align: center;
+        }
+        .chart-wrapper {
+            width: 100%;
+            flex: 1;
+            min-height: 0;
+            position: relative;
+        }
+        .custom-legend {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 24px;
+            margin-bottom: 16px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            opacity: 1;
+            transition: opacity 0.2s;
+        }
+        .legend-item.hidden {
+            opacity: 0.35;
+        }
+        .legend-line {
+            width: 36px;
+            height: 0;
+            border-top-width: 2.5px;
+            border-top-style: solid;
+            flex-shrink: 0;
+        }
+        .legend-line.dashed {
+            border-top-style: dashed;
+        }
+        .legend-label {
+            color: #cccccc;
+            font-size: 13px;
+        }
+        .sources {
+            margin-top: 12px;
+            padding: 12px 16px;
+            max-width: 900px;
+            width: 100%;
+            font-size: 0.7rem;
+            color: #666;
+            line-height: 1.6;
+        }
+        .sources a {
+            color: #777;
+            text-decoration: none;
+        }
+        .sources a:hover {
+            color: #aaa;
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <h1>Suomen taloushistoria 1870-2025 (Indeksoitu, logaritminen asteikko)</h1>
+    <div class="custom-legend" id="legend">
+        <div class="legend-item" data-index="0">
+            <div class="legend-line" style="border-top-color: #5BA3F5;"></div>
+            <span class="legend-label">Elinkustannusindeksi FIM/EUR (1870 = 100)</span>
+        </div>
+        <div class="legend-item" data-index="1">
+            <div class="legend-line" style="border-top-color: #4ECB71;"></div>
+            <span class="legend-label">Palkat (1870 = 100)</span>
+        </div>
+        <div class="legend-item" data-index="2">
+            <div class="legend-line" style="border-top-color: #F5A623;"></div>
+            <span class="legend-label">Asuntojen hinnat (1905 = 100)</span>
+        </div>
+        <div class="legend-item" data-index="3">
+            <div class="legend-line dashed" style="border-top-color: #FFD700;"></div>
+            <span class="legend-label">Kulta USD (1870 = 100)</span>
+        </div>
+        <div class="legend-item" data-index="4">
+            <div class="legend-line dashed" style="border-top-color: #4a7c59;"></div>
+            <span class="legend-label">USD inflaatio (1870 = 100)</span>
+        </div>
+        <div class="legend-item" data-index="5">
+            <div class="legend-line dashed" style="border-top-color: #C0C0C0;"></div>
+            <span class="legend-label">Hopea USD (1870 = 100)</span>
+        </div>
+    </div>
+    <div class="chart-wrapper">
+        <canvas id="chart"></canvas>
+    </div>
+    <div class="sources">
+        <strong>L&auml;hteet:</strong>
+        1870-2020: <a href="https://www.macrohistory.net/database/" target="_blank">Jord&agrave;-Schularick-Taylor Macrohistory Database R6</a> |
+        Elinkustannusindeksi 2021-2025: <a href="https://pxdata.stat.fi/PxWeb/pxweb/fi/StatFin/StatFin__khi/statfin_khi_pxt_11xy.px/" target="_blank">Tilastokeskus, StatFin 11xy</a> |
+        Ansiotasoindeksi 2021-2025: <a href="https://pxdata.stat.fi/PxWeb/pxweb/fi/StatFin/StatFin__ati/statfin_ati_pxt_14uu.px/" target="_blank">Tilastokeskus, StatFin 14uu</a> |
+        Asuntojen hintaindeksi 2021-2025: <a href="https://fred.stlouisfed.org/series/QFIN628BIS" target="_blank">BIS / FRED QFIN628BIS</a> |
+        Kulta: <a href="https://www.gold.org/goldhub/data/gold-prices" target="_blank">World Gold Council / LBMA</a> |
+        USD CPI: <a href="https://www.minneapolisfed.org/about-us/monetary-policy/inflation-calculator/consumer-price-index-1800-" target="_blank">Minneapolis Fed / BLS</a> |
+        Hopea 1960-2025: <a href="https://thedocs.worldbank.org/en/doc/18675f1d1639c7a34d463f59263ba0a2-0050012025/related/CMO-Historical-Data-Annual.xlsx" target="_blank">World Bank Pink Sheet</a>, 1870-1959: USGS Historical Statistics
+        <br><br>
+        <span style="font-size: 0.6rem; color: #555;">
+        JST-viittaus: &Ograve;scar Jord&agrave;, Moritz Schularick, and Alan M. Taylor. 2017. &ldquo;Macrofinancial History and the New Business Cycle Facts.&rdquo;
+        in NBER Macroeconomics Annual 2016, volume 31, edited by Martin Eichenbaum and Jonathan A. Parker. Chicago: University of Chicago Press.
+        </span>
+    </div>
+    <script>
+        const years = [1870,1871,1872,1873,1874,1875,1876,1877,1878,1879,1880,1881,1882,1883,1884,1885,1886,1887,1888,1889,1890,1891,1892,1893,1894,1895,1896,1897,1898,1899,1900,1901,1902,1903,1904,1905,1906,1907,1908,1909,1910,1911,1912,1913,1914,1915,1916,1917,1918,1919,1920,1921,1922,1923,1924,1925,1926,1927,1928,1929,1930,1931,1932,1933,1934,1935,1936,1937,1938,1939,1940,1941,1942,1943,1944,1945,1946,1947,1948,1949,1950,1951,1952,1953,1954,1955,1956,1957,1958,1959,1960,1961,1962,1963,1964,1965,1966,1967,1968,1969,1970,1971,1972,1973,1974,1975,1976,1977,1978,1979,1980,1981,1982,1983,1984,1985,1986,1987,1988,1989,1990,1991,1992,1993,1994,1995,1996,1997,1998,1999,2000,2001,2002,2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025];
+
+        const cpi = [100.0,106.16,113.99,113.99,123.13,123.13,123.13,118.66,107.84,100.0,110.82,116.98,109.33,106.16,104.66,98.51,89.37,86.19,87.69,93.84,97.01,109.33,115.49,109.33,98.51,95.52,97.01,101.68,104.66,109.33,110.82,109.33,109.33,109.33,109.33,109.33,113.99,116.98,123.13,121.64,121.64,126.31,129.29,129.29,129.29,155.6,206.34,401.87,1372.01,1216.42,1216.42,1513.62,1475.19,1487.5,1513.62,1578.36,1539.74,1566.04,1604.48,1592.16,1462.87,1345.71,1333.4,1293.47,1281.16,1293.47,1293.47,1358.21,1398.13,1422.76,1693.84,2001.68,2355.97,2663.81,2833.21,3972.76,6328.73,8222.57,11071.27,11220.9,12866.6,14960.82,15110.07,15410.45,15410.45,14960.82,16606.34,18479.48,19699.63,20003.73,20649.25,21022.39,21960.82,23029.85,25414.18,26638.06,27686.57,29246.27,31932.84,32638.06,33529.85,35703.36,38253.73,42455.22,49533.58,58356.34,66725.75,75173.51,81035.45,87087.69,97184.7,108854.48,119268.66,129246.27,138380.6,146500.0,150748.13,156901.12,164897.39,175835.82,186567.16,194246.27,199300.37,203486.94,205697.76,207723.88,208921.64,211462.93,214315.7,217124.81,223531.89,229490.69,234095.87,237117.48,237466.79,239306.54,242357.26,246193.94,255835.13,260015.31,264399.26,273187.53,281824.44,288068.51,291552.96,291098.85,292231.22,294685.18,298128.88,301517.27,302672.94,309318.26,331347.43,352060.44,357575.64,358784.23];
+
+        const wage = [100.0,109.38,128.12,145.62,156.25,163.75,166.25,160.0,145.0,140.62,156.87,165.62,174.37,174.37,178.75,178.12,176.25,185.62,196.25,226.87,253.75,268.12,253.75,248.75,263.12,289.37,326.87,370.0,421.25,456.25,473.12,436.87,433.12,463.12,505.0,544.38,598.75,641.25,647.5,673.75,726.87,774.37,828.12,905.0,865.62,971.87,1414.38,1910.0,2197.5,4078.75,7606.25,9600.0,11400.0,13231.25,13231.25,14031.25,15387.5,17218.75,19087.5,18825.0,16262.5,13143.75,12325.0,13068.75,15225.0,16700.0,18581.25,22700.0,24825.0,23206.25,24375.0,29187.5,35500.0,44812.5,51062.5,111312.5,174375.0,247000.0,373687.5,394373.77,475784.26,633934.15,666611.17,679681.98,688178.0,741846.35,840028.74,882604.69,927686.16,971000.55,1022459.43,1103677.61,1168837.36,1279036.73,1450228.55,1573939.8,1689864.04,1839209.97,2038688.59,2197884.36,2380567.64,2684541.33,2996071.5,3458105.39,4138285.75,5052207.84,5834253.03,6324446.5,6752574.26,7525758.93,8420696.74,9479335.09,10508508.53,11600820.05,12695237.18,13746083.83,14693237.45,15725962.92,17135350.81,18657805.59,20379059.17,21585779.87,21986693.1,21976289.97,22439747.18,23405752.64,24174949.46,24660546.59,25725386.24,26702216.73,27986818.42,28893274.55,29524423.91,30385108.31,31476529.57,32502340.76,33644840.07,34757546.48,36247692.0,37250382.94,38315094.51,39603508.88,40762145.55,41345614.36,41874683.02,42402413.95,42859282.93,43062829.75,43945310.79,44845166.62,45003528.96,46090242.61,47204124.10,49214544.35,50871782.66,52420349.61];
+
+        const hpnom = [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,100.0,178.67,176.0,162.67,184.0,278.67,314.67,261.33,205.33,218.67,249.33,246.67,265.33,296.0,394.67,465.33,525.33,600.0,677.33,750.67,1310.67,1921.33,3758.67,4329.33,4703.0,3757.0,3438.0,3119.0,2997.0,3248.0,3356.0,3365.33,2858.67,2405.33,1885.33,1778.67,1814.67,2016.67,2146.0,2340.67,5748.0,5778.67,7084.0,8223.73,9510.83,10709.51,17046.8,24101.32,22352.43,27559.81,28807.61,32501.9,34683.11,34624.16,40647.03,44626.25,45255.07,57448.19,63412.12,70584.54,81333.36,89783.07,94892.19,100836.47,110936.82,113972.82,118874.99,129911.74,162834.34,195065.02,204512.18,216849.5,222860.17,229783.62,236536.61,281122.94,322579.42,384991.95,457343.08,514717.29,536317.39,553919.63,621328.26,848612.27,1035800.3,973449.1,829960.87,678805.72,629430.22,670529.41,643948.18,683879.17,810668.93,891972.92,969050.34,1027163.29,1013973.19,1096969.2,1164589.14,1247285.11,1324187.63,1434353.67,1515815.58,1530486.6,1541914.71,1682304.23,1734907.26,1782659.36,1810977.47,1803762.42,1803762.42,1818228.59,1846547.66,1865757.73,1884697.24,1918562.88,2006227.68,2025670.84,1899972.48,1841301.88,1806679.40];
+
+        const goldValues = [100.00,101.14,104.55,104.55,105.68,104.55,100.00,97.73,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,93.95,119.68,157.68,158.36,158.50,158.14,158.41,156.45,153.86,153.86,153.86,153.86,153.86,157.77,157.77,157.77,157.77,144.05,157.82,157.82,157.27,158.36,159.27,159.23,159.05,158.86,159.55,159.55,160.32,160.23,160.14,159.50,159.55,159.64,159.68,158.86,178.68,187.64,163.73,184.64,265.55,442.68,700.00,731.18,567.00,671.41,879.09,1390.91,2795.45,2091.05,1707.59,1928.86,1638.55,1442.09,1671.18,2029.36,1986.91,1733.82,1743.23,1645.95,1562.82,1635.32,1745.45,1746.23,1762.77,1504.64,1337.45,1268.09,1268.68,1232.00,1407.86,1651.73,1862.36,2021.55,2743.00,3160.86,3963.45,4419.77,5566.05,7143.27,7586.27,6414.68,5756.36,5273.00,5685.18,5714.18,5765.86,6333.36,8043.82,8181.82,8181.82,8822.73,10845.45,15595.45];
+
+        const silverValues = [100.00,100.00,99.25,97.74,96.24,93.23,87.22,90.23,86.47,84.21,85.71,84.96,85.71,83.46,83.46,80.45,74.44,73.68,70.68,70.68,78.95,74.44,65.41,58.65,47.37,49.62,51.13,45.11,44.36,45.11,46.62,45.11,39.85,40.60,43.61,45.86,51.13,49.62,39.85,39.10,40.60,39.85,46.62,45.11,41.35,37.59,49.62,60.90,72.93,84.21,75.19,47.37,50.38,48.87,50.38,51.88,46.62,42.11,43.61,39.85,28.57,21.80,21.05,26.32,36.09,48.12,33.83,33.83,32.33,29.32,26.32,26.32,28.57,33.83,33.83,39.10,60.15,54.14,55.64,54.14,55.64,66.92,63.91,63.91,63.91,66.92,68.42,68.42,66.92,68.42,68.72,69.47,81.50,96.17,97.22,97.22,97.22,116.47,161.28,134.66,133.16,116.24,126.69,192.33,353.98,332.26,327.52,348.57,407.44,834.59,1564.21,791.20,596.24,859.10,612.33,459.77,408.95,527.07,490.98,414.06,363.38,304.59,296.69,323.91,397.37,390.98,391.05,368.87,417.37,392.11,372.41,329.02,345.94,366.62,500.60,549.47,869.10,1006.92,1127.59,1101.05,1515.26,2648.42,2341.13,1793.23,1433.98,1182.03,1289.25,1283.16,1181.50,1219.40,1544.14,1892.11,1638.65,1759.32,2125.49,2992.86];
+
+        const usCpiValues = [100.00,95.97,95.97,91.94,88.71,84.68,82.26,81.45,75.81,73.39,77.42,77.42,77.42,74.19,70.97,68.55,68.55,68.55,68.55,65.32,65.32,65.32,63.71,63.71,60.48,58.06,58.06,58.06,58.06,60.48,63.71,63.71,65.32,68.55,68.55,68.55,68.55,70.97,68.55,68.55,74.19,74.19,74.19,79.84,80.65,81.45,87.90,103.23,121.77,139.52,161.29,144.35,135.48,137.90,137.90,141.13,142.74,140.32,137.90,137.90,134.68,122.58,110.48,104.84,108.06,110.48,112.10,116.13,113.71,112.10,112.90,118.55,131.45,139.52,141.94,145.16,157.26,179.84,194.35,191.94,194.35,209.68,213.71,215.32,216.94,216.13,219.35,226.61,233.06,234.68,238.71,241.13,243.55,246.77,250.00,254.03,261.29,269.35,280.65,295.97,312.90,326.61,337.10,358.06,397.58,433.87,458.87,488.71,525.81,585.48,664.52,733.06,778.23,803.23,837.90,867.74,883.87,916.13,954.03,1000.00,1054.03,1098.39,1131.45,1165.32,1195.16,1229.03,1265.32,1294.35,1314.52,1343.55,1388.71,1428.23,1450.81,1483.87,1523.39,1575.00,1625.81,1671.77,1736.29,1729.84,1758.87,1813.71,1851.61,1879.03,1908.87,1911.29,1935.48,1976.61,2025.00,2062.10,2087.10,2185.24,2360.12,2457.27,2529.75,2598.39];
+
+        function formatNumber(val) {
+            if (val >= 1e6) return (val / 1e6).toFixed(2) + 'M';
+            if (val >= 1e3) return (val / 1e3).toFixed(1) + 'k';
+            return val.toFixed(1);
+        }
+
+        const ctx = document.getElementById('chart').getContext('2d');
+        const chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: years,
+                datasets: [
+                    {
+                        label: 'Elinkustannusindeksi FIM/EUR (1870 = 100)',
+                        data: cpi,
+                        borderColor: '#5BA3F5',
+                        backgroundColor: 'rgba(91, 163, 245, 0.1)',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        pointHoverRadius: 5,
+                        pointHoverBackgroundColor: '#5BA3F5',
+                        tension: 0.1,
+                        spanGaps: true
+                    },
+                    {
+                        label: 'Palkat (1870 = 100)',
+                        data: wage,
+                        borderColor: '#4ECB71',
+                        backgroundColor: 'rgba(78, 203, 113, 0.1)',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        pointHoverRadius: 5,
+                        pointHoverBackgroundColor: '#4ECB71',
+                        tension: 0.1,
+                        spanGaps: true
+                    },
+                    {
+                        label: 'Asuntojen hinnat (1905 = 100)',
+                        data: hpnom,
+                        borderColor: '#F5A623',
+                        backgroundColor: 'rgba(245, 166, 35, 0.1)',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        pointHoverRadius: 5,
+                        pointHoverBackgroundColor: '#F5A623',
+                        tension: 0.1,
+                        spanGaps: true
+                    },
+                    {
+                        label: 'Kulta USD (1870 = 100)',
+                        data: goldValues,
+                        borderColor: '#FFD700',
+                        backgroundColor: 'transparent',
+                        borderWidth: 2,
+                        borderDash: [8, 4],
+                        pointRadius: 0,
+                        pointHoverRadius: 5,
+                        pointHoverBackgroundColor: '#FFD700',
+                        tension: 0.1,
+                        spanGaps: true
+                    },
+                    {
+                        label: 'USD inflaatio (1870 = 100)',
+                        data: usCpiValues,
+                        borderColor: '#4a7c59',
+                        backgroundColor: 'transparent',
+                        borderWidth: 2,
+                        borderDash: [8, 4],
+                        pointRadius: 0,
+                        pointHoverRadius: 5,
+                        pointHoverBackgroundColor: '#4a7c59',
+                        tension: 0.1,
+                        spanGaps: true
+                    },
+                    {
+                        label: 'Hopea USD (1870 = 100)',
+                        data: silverValues,
+                        borderColor: '#C0C0C0',
+                        backgroundColor: 'transparent',
+                        borderWidth: 2,
+                        borderDash: [8, 4],
+                        pointRadius: 0,
+                        pointHoverRadius: 5,
+                        pointHoverBackgroundColor: '#C0C0C0',
+                        tension: 0.1,
+                        spanGaps: true
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: {
+                    mode: 'index',
+                    intersect: false
+                },
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        backgroundColor: '#2a2a2a',
+                        titleColor: '#ffffff',
+                        bodyColor: '#cccccc',
+                        borderColor: '#444444',
+                        borderWidth: 1,
+                        padding: 12,
+                        caretPadding: 100,
+                        titleFont: { size: 14, weight: '600' },
+                        bodyFont: { size: 13 },
+                        displayColors: true,
+                        callbacks: {
+                            title: function(items) {
+                                return 'Vuosi: ' + items[0].label;
+                            },
+                            label: function(context) {
+                                if (context.raw === null) return null;
+                                return ' ' + context.dataset.label + ': ' + formatNumber(context.raw);
+                            }
+                        },
+                        filter: function(item) {
+                            return item.raw !== null;
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: {
+                            color: 'rgba(255, 255, 255, 0.06)',
+                            drawTicks: false
+                        },
+                        ticks: {
+                            color: '#888888',
+                            font: { size: 12 },
+                            maxRotation: 0,
+                            autoSkip: true,
+                            maxTicksLimit: 16,
+                            padding: 8
+                        },
+                        border: {
+                            color: '#333333'
+                        }
+                    },
+                    y: {
+                        type: 'logarithmic',
+                        grid: {
+                            color: 'rgba(255, 255, 255, 0.06)',
+                            drawTicks: false
+                        },
+                        ticks: {
+                            color: '#888888',
+                            font: { size: 12 },
+                            padding: 8,
+                            callback: function(value) {
+                                if (value >= 1e6) return (value / 1e6) + 'M';
+                                if (value >= 1e3) return (value / 1e3) + 'k';
+                                return value;
+                            }
+                        },
+                        border: {
+                            color: '#333333'
+                        },
+                        min: 15
+                    }
+                },
+                layout: {
+                    padding: {
+                        left: 8,
+                        right: 24,
+                        top: 8,
+                        bottom: 8
+                    }
+                }
+            }
+        });
+        // Custom legend toggle
+        document.querySelectorAll('.legend-item').forEach(function(item) {
+            item.addEventListener('click', function() {
+                const idx = parseInt(this.dataset.index);
+                const meta = chart.getDatasetMeta(idx);
+                meta.hidden = !meta.hidden;
+                this.classList.toggle('hidden');
+                chart.update();
+            });
+        });
+    </script>
+</body>
+</html>
